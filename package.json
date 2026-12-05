@@ -3,9 +3,12 @@
   "version": "1.0.0",
   "description": "Live nickname races: phone registration, Skills, real MCP and a bounded AI commentator.",
   "private": true,
-  "engines": { "node": ">=24.13.0", "npm": ">=11" },
+  "engines": {
+    "node": ">=24.13.0",
+    "npm": ">=11"
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -p tsconfig.guide-app.json && node scripts/build-guide-app.mjs && tsc",
     "test": "node --test src/race.test.ts src/server.test.ts src/agent.test.ts",
     "check": "npm run build && npm test && node --check public/app.js",
     "dev": "node src/server.ts",
@@ -22,8 +25,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@types/node": "^26.6.6",
     "@types/qrcode": "^1.5.6",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }
 }

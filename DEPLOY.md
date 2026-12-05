@@ -21,10 +21,6 @@ Configure these privately on **your new app**, not the shared plan or another ap
 
 - `PUBLIC_BASE_URL`: exact HTTPS app origin, without trailing slash.
 - `HOST_PASSWORD`: a random private value of at least 16 characters.
-- `HOST_MODE`: `browser` for password-free room creation. `HOST_PASSWORD` is then
-  a server-only signing secret for room-scoped HttpOnly creator cookies.
-  Keep it stable across restarts; rotating it invalidates host ownership.
-  Use `password` for the legacy login mode.
 - `RACE_DATA_DIR`: `/home/data/name-race`.
 - `WEBSITES_ENABLE_APP_SERVICE_STORAGE`: `true`.
 - `SCM_DO_BUILD_DURING_DEPLOYMENT`: `false` for this prebuilt release.
@@ -35,18 +31,16 @@ az webapp deploy --subscription YOUR_SUBSCRIPTION --resource-group YOUR_GAME_GRO
   --name YOUR_GAME_APP --src-path .\name-race-release.zip --type zip
 ```
 
-Check `/healthz`, password-free room creation, QR joining in a separate browser,
-denial of another browser's control/delete attempts, and an actual race.
-Create a fresh room after switching to browser hosting; existing password-mode
-rooms have no creator cookie and cannot be claimed by arbitrary visitors.
+Check `/healthz`, host login, QR joining in a separate browser and an actual race.
 Never claim a deployment works from an upload response alone.
-For the quiz, verify START, one phone answer, one-click close/advance with the
-leaderboard and previous result visible, and the final
-named podium after closing question three (300 points maximum). The release reads previous room files;
+For the quiz, verify START, one phone answer, CLOSE/reveal, NEXT, and the final
+named podium after closing question five. The release reads previous room files;
 waiting rooms upgrade at START, while finished legacy rooms upgrade at RESET.
 Committed nicknames and quiz answers remain outside the deployment directory.
-Existing five-question rounds finish using their original definitions; RESET
-or START from a waiting room upgrades to the three-question quiz.
+Unstarted rooms from the previous three-question deployment are also readable:
+their obsolete question-count metadata is removed on the next successful write,
+without changing browser entries. Reads do not rewrite the files. Started
+three-question rooms are rejected rather than silently regraded as five questions.
 
 ## Stop the demo
 

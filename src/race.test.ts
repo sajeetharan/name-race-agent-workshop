@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Script } from 'node:vm';
 import { connectRace } from './connection.ts';
 import { FileRepository, MemoryRepository, outcomeSchema, RaceStore, summarySchema } from './race.ts';
-import { fiveQuestions, questions } from './questions.ts';
+import { questions } from './questions.ts';
 const key = (n: number) => n.toString(16).padStart(64, '0');
 
 test('120 concurrent registrations have unique entries; the 121st fails without mutation', async () => {
@@ -20,7 +21,7 @@ test('120 concurrent registrations have unique entries; the 121st fails without 
   assert.equal(same.room.version, state.room.version);
   assert.ok(same.you); assert.ok(!JSON.stringify(same).includes('keyHash'));
 });
-test('empty rooms cannot start; one racer can answer all three host-paced questions', async () => {
+test('empty rooms cannot start; one racer can answer all five host-paced questions', async () => {
   let now = 100000;
   const store = new RaceStore(new MemoryRepository(), () => now);
   let { room } = await store.create();
@@ -36,16 +37,16 @@ test('empty rooms cannot start; one racer can answer all three host-paced questi
     assert.equal((await store.read(room.code)).room.players[0]?.score, index * 100);
     room = (await store.control(room.code, room.controlVersion, 'CLOSE')).room;
     assert.equal(room.players[0]?.score, (index + 1) * 100);
-    if (index < questions.length - 1) room = (await store.control(room.code, room.controlVersion, 'NEXT')).room;
+    if (index < 4) room = (await store.control(room.code, room.controlVersion, 'NEXT')).room;
   }
-  assert.equal(room.phase, 'finished'); assert.equal(room.players[0]?.answerTimeMs, 750);
+  assert.equal(room.phase, 'finished'); assert.equal(room.players[0]?.answerTimeMs, 1250);
   assert.equal(room.winnerId, joined.you);
   room = (await store.control(room.code, room.controlVersion, 'RESET')).room;
   assert.equal(room.phase, 'waiting');
   assert.equal(room.players.length, 1);
   assert.equal(room.players[0]?.durationMs, null);
   assert.equal(room.players[0]?.score, 0); assert.equal(room.question, null);
-  await assert.rejects(store.answer(room.code, key(1), 1, 2, questions[2].correctChoice), /not open/);
+  await assert.rejects(store.answer(room.code, key(1), 1, 4, questions[4].correctChoice), /not open/);
 });
 test('quiz scoring, speed ties, private answers and question boundaries are code owned', async () => {
   let now = 100000;
@@ -68,7 +69,7 @@ test('quiz scoring, speed ties, private answers and question boundaries are code
     const start = now;
     const correct = questions[index]!.correctChoice;
     now = start + 50;
-    await store.answer(room.code, key(3), room.round, index, index === questions.length - 1 ? (correct + 1) % 4 : correct);
+    await store.answer(room.code, key(3), room.round, index, index === 4 ? (correct + 1) % 4 : correct);
     now = start + 100;
     const answer = await store.answer(room.code, key(2), room.round, index, correct);
     await store.answer(room.code, key(4), room.round, index, correct);
@@ -82,7 +83,7 @@ test('quiz scoring, speed ties, private answers and question boundaries are code
     assert.equal((await store.read(room.code, key(2))).answer?.correct, true);
     assert.equal((await store.read(room.code)).answer, null);
     await assert.rejects(store.control(room.code, room.controlVersion, 'CLOSE'), /Open a question/);
-    if (index < questions.length - 1) {
+    if (index < 4) {
       room = (await store.control(room.code, room.controlVersion, 'NEXT')).room;
       await assert.rejects(store.answer(room.code, key(1), room.round + 1, index + 1, 0), /round changed/i);
     }
@@ -92,8 +93,8 @@ test('quiz scoring, speed ties, private answers and question boundaries are code
   const tie = room.players.find(p => p.name === 'Tie Bird')!;
   const slow = room.players.find(p => p.name === 'नेपाल')!;
   const fastWrong = room.players.find(p => p.name === 'Fast Cat')!;
-  assert.equal(panda.score, 300); assert.equal(panda.rank, 1); assert.equal(tie.rank, 1);
-  assert.equal(slow.rank, 3); assert.equal(fastWrong.score, 200); assert.equal(fastWrong.rank, 4);
+  assert.equal(panda.score, 500); assert.equal(panda.rank, 1); assert.equal(tie.rank, 1);
+  assert.equal(slow.rank, 3); assert.equal(fastWrong.score, 400); assert.equal(fastWrong.rank, 4);
   assert.equal(new Set(room.players.map(p => p.colorHue)).size, 4);
   const winner = room.winnerId;
   assert.equal((await store.read(room.code)).room.winnerId, winner);
@@ -101,104 +102,6 @@ test('quiz scoring, speed ties, private answers and question boundaries are code
   assert.ok(!JSON.stringify(summary).includes('नेपाल')); assert.ok(!JSON.stringify(summary).includes('Blue Panda'));
   room = (await store.control(room.code, room.controlVersion, 'RESET')).room;
   assert.equal(room.phase, 'waiting'); assert.equal(room.players.length, 4); assert.equal(room.winnerId, null);
-});
-test('one host click closes and advances atomically, keeps next grades private and finishes the podium', async () => {
-  let now = 100000;
-  const store = new RaceStore(new MemoryRepository(), () => now);
-  let { room } = await store.create();
-  const joined = await store.join(room.code, 'Plan Panda', key(1), true);
-  room = (await store.join(room.code, 'Late Bird', key(2), true)).room;
-  await assert.rejects(store.control(room.code, room.controlVersion, 'CLOSE_NEXT'), /Open a question/);
-  room = (await store.control(room.code, room.controlVersion, 'START')).room;
-  assert.equal(room.questionTotal, 3);
-  assert.equal(room.question?.total, 3);
-  assert.equal(room.previousQuestion, null);
-  await assert.rejects(store.answer(room.code, key(2), room.round, 3, 0), /not open/);
-  await assert.rejects(store.answer(room.code, key(2), room.round, 4, 0), /not open/);
-  for (let index = 0; index < questions.length; index++) {
-    const version = room.controlVersion;
-    now += 100;
-    const submitted = await store.answer(room.code, key(1), room.round, index, questions[index]!.correctChoice);
-    assert.equal(submitted.answer?.correct, null);
-    assert.equal(submitted.room.players[0]?.score, index * 100);
-    assert.equal(submitted.room.controlVersion, version);
-    now += 50;
-    room = (await store.control(room.code, version, 'CLOSE_NEXT')).room;
-    assert.equal(room.controlVersion, version + 1);
-    assert.equal(room.players[0]?.score, (index + 1) * 100);
-    assert.equal(room.players[0]?.rank, 1);
-    assert.equal(room.players[1]?.score, 0);
-    await assert.rejects(store.control(room.code, version, 'CLOSE_NEXT'), /changed/);
-    await assert.rejects(store.answer(room.code, key(2), room.round, index, questions[index]!.correctChoice), /not open/);
-    if (index < questions.length - 1) {
-      assert.equal(room.phase, 'running');
-      assert.equal(room.question?.index, index + 1);
-      assert.equal(room.question?.openedAt, now);
-      assert.equal(room.question?.answerCount, 0);
-      assert.equal(room.question?.closed, false);
-      assert.equal(room.question?.correctChoice, null);
-      assert.equal(room.question?.explanation, null);
-      assert.equal(room.previousQuestion?.number, index + 1);
-      assert.equal(room.previousQuestion?.correctChoice, questions[index]!.correctChoice);
-    }
-  }
-  assert.equal(room.phase, 'finished');
-  assert.equal(room.question?.number, 3);
-  assert.equal(room.question?.closed, true);
-  assert.equal(room.players[0]?.score, 300);
-  assert.equal(room.winnerId, joined.you);
-  await assert.rejects(store.control(room.code, room.controlVersion, 'CLOSE_NEXT'), /Open a question/);
-  await assert.rejects(store.control(room.code, room.controlVersion, 'NEXT'), /Close this question/);
-  assert.equal((await store.read(room.code)).room.controlVersion, room.controlVersion);
-  room = (await store.control(room.code, room.controlVersion, 'RESET')).room;
-  assert.equal(room.previousQuestion, null);
-  assert.equal(room.players[0]?.score, 0);
-});
-test('persisted five-question rounds finish with their original answers, then reset to three', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'name-race-five-question-'));
-  let now = 100000;
-  try {
-    let store = new RaceStore(new FileRepository(dir), () => now);
-    let { room } = await store.create();
-    room = (await store.join(room.code, 'Existing Panda', key(1), true)).room;
-    const path = join(dir, `${room.code}.json`);
-    const saved = JSON.parse(await readFile(path, 'utf8'));
-    delete saved.questionTotal;
-    Object.assign(saved, { phase: 'running', round: 1, questionIndex: 2, questionState: 'open',
-      startedAt: now, questionOpenedAt: now });
-    saved.players[0].answers = [0, 1].map(index => ({
-      questionIndex: index, choice: fiveQuestions[index]!.correctChoice, correct: true, elapsedMs: 100,
-    }));
-    await writeFile(path, JSON.stringify(saved));
-    for (let index = 2; index < fiveQuestions.length; index++) {
-      store = new RaceStore(new FileRepository(dir), () => now);
-      room = (await store.read(room.code)).room;
-      assert.equal(room.questionTotal, 5);
-      assert.equal(room.question?.total, 5);
-      assert.equal(room.question?.prompt, fiveQuestions[index]!.prompt);
-      now += 100;
-      await store.answer(room.code, key(1), room.round, index, fiveQuestions[index]!.correctChoice);
-      room = (await store.control(room.code, room.controlVersion, 'CLOSE_NEXT')).room;
-      assert.equal(room.phase, index === 4 ? 'finished' : 'running');
-    }
-    assert.equal(room.players[0]?.score, 500);
-    assert.ok(room.winnerId);
-    room = (await store.control(room.code, room.controlVersion, 'RESET')).room;
-    assert.equal(room.questionTotal, 3);
-    assert.equal(room.players[0]?.name, 'Existing Panda');
-    assert.equal(room.players[0]?.score, 0);
-    store = new RaceStore(new FileRepository(dir), () => now);
-    room = (await store.control(room.code, room.controlVersion, 'START')).room;
-    for (let index = 0; index < 3; index++) {
-      assert.equal(room.question?.total, 3);
-      assert.equal(room.question?.prompt, questions[index]!.prompt);
-      now += 100;
-      await store.answer(room.code, key(1), room.round, index, questions[index]!.correctChoice);
-      room = (await store.control(room.code, room.controlVersion, 'CLOSE_NEXT')).room;
-    }
-    assert.equal(room.phase, 'finished');
-    assert.equal(room.players[0]?.score, 300);
-  } finally { await rm(dir, { recursive: true, force: true }); }
 });
 test('file-backed MCP survives reconnect, serializes joins, hides proofs and enforces host authority', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'name-race-mcp-'));
@@ -228,11 +131,8 @@ test('file-backed MCP survives reconnect, serializes joins, hides proofs and enf
     const answered = (await connection.call('read_room', { code, viewerKey: key(1) }, outcomeSchema)).result;
     assert.equal(answered.room.question?.answerCount, 120); assert.equal(answered.room.players[0]?.score, 0);
     assert.equal(answered.answer?.correct, null); assert.ok(!JSON.stringify(answered).includes('elapsedMs'));
-    outcome = (await connection.call('host_control', { code, expectedVersion: outcome.room.controlVersion, confirmation: 'CLOSE_NEXT' }, outcomeSchema)).result;
+    outcome = (await connection.call('host_control', { code, expectedVersion: outcome.room.controlVersion, confirmation: 'CLOSE' }, outcomeSchema)).result;
     assert.ok(outcome.room.players.every(p => p.score === 100));
-    assert.equal(outcome.room.question?.number, 2);
-    assert.equal(outcome.room.question?.correctChoice, null);
-    assert.equal(outcome.room.previousQuestion?.number, 1);
     await connection.call('delete_room', { code, expectedVersion: outcome.room.controlVersion, confirmation: 'DELETE' },
       (await import('zod')).z.object({ deleted: (await import('zod')).z.literal(true) }));
     await assert.rejects(readFile(join(dir, `${code}.json`)), /ENOENT/);
@@ -255,6 +155,36 @@ test('legacy persisted rooms remain readable and reset into a quiz without losin
     assert.equal(started.room.question?.number, 1); assert.equal(started.room.players[0]?.score, 0);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test('three-question waiting rooms upgrade without losing browser entries or rewriting on read', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'name-race-three-question-'));
+  try {
+    const store = new RaceStore(new FileRepository(dir));
+    const created = await store.create();
+    const joined = await store.join(created.room.code, 'Saved Racer', key(1), true);
+    const path = join(dir, `${created.room.code}.json`);
+    const waiting = JSON.parse(await readFile(path, 'utf8'));
+    const previous = JSON.stringify({ ...waiting, questionTotal: 3 });
+    await writeFile(path, previous);
+    const connection = await connectRace(dir);
+    try {
+      const read = (await connection.call('read_room', { code: created.room.code, viewerKey: key(1) }, outcomeSchema)).result;
+      assert.equal(read.you, joined.you);
+      assert.equal(read.room.players[0]?.name, 'Saved Racer');
+      assert.equal(await readFile(path, 'utf8'), previous);
+      const started = (await connection.call('host_control', {
+        code: created.room.code, expectedVersion: read.room.controlVersion, confirmation: 'START',
+      }, outcomeSchema)).result;
+      assert.equal(started.room.question?.total, 5);
+      assert.equal(started.room.players[0]?.id, joined.you);
+      const migrated = JSON.parse(await readFile(path, 'utf8'));
+      assert.equal(migrated.questionTotal, undefined);
+      const incompatible = JSON.stringify({ ...migrated, questionTotal: 3 });
+      await writeFile(path, incompatible);
+      await assert.rejects(store.read(created.room.code), /damaged/);
+      assert.equal(await readFile(path, 'utf8'), incompatible);
+    } finally { await connection.close(); }
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
 test('corrupt persisted room fails explicitly; expired rooms cannot be read', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'name-race-file-'));
   try {
@@ -266,4 +196,76 @@ test('corrupt persisted room fails explicitly; expired rooms cannot be read', as
     await assert.rejects(store.read(room.code), /damaged/);
     assert.equal(await readFile(join(dir, `${room.code}.json`), 'utf8'), '{not-json');
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('guide MCP exposes static read-only tools and MCP App UI resource', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'name-race-guide-'));
+  const connection = await connectRace(dir, true);
+  try {
+    const names = connection.tools.map(t => t.name).sort();
+    assert.deepEqual(names, ['get_build_steps', 'get_game_rules', 'open_workshop_guide']);
+    for (const tool of connection.tools) {
+      assert.equal((tool._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri, 'ui://name-race-guide/app.html');
+    }
+    const openGuide = connection.tools.find(t => t.name === 'open_workshop_guide');
+    const entrypoints = (openGuide?._meta as { 'com.google.antigravity/ui'?: { entrypoints?: Array<{ type: string }> } } | undefined)?.['com.google.antigravity/ui']?.entrypoints;
+    assert.deepEqual(entrypoints?.map(e => e.type), ['aux_pane', 'global']);
+    const resources = await connection.client.listResources();
+    const uiResource = resources.resources.find(r => r.uri === 'ui://name-race-guide/app.html');
+    assert.equal(uiResource?.mimeType, 'text/html;profile=mcp-app');
+    const loaded = await connection.client.readResource({ uri: 'ui://name-race-guide/app.html' });
+    const html = loaded.contents[0] && 'text' in loaded.contents[0] ? loaded.contents[0].text : '';
+    assert.match(html, /^<!doctype html>/i);
+    assert.ok(html.includes('<script>') && html.length < 10 * 1024 * 1024);
+    const inlineScript = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
+    assert.ok(inlineScript);
+    assert.doesNotThrow(() => new Script(inlineScript));
+    const rulesCall = await connection.client.callTool({ name: 'get_game_rules', arguments: {} });
+    assert.equal((rulesCall.structuredContent as { view?: string } | undefined)?.view, 'rules');
+    const guideCall = await connection.client.callTool({ name: 'open_workshop_guide', arguments: {} });
+    assert.equal((guideCall.structuredContent as { view?: string; steps?: string[] } | undefined)?.view, 'steps');
+    assert.equal((guideCall.structuredContent as { steps?: string[] } | undefined)?.steps?.length, 8);
+    for (const tab of ['rules', 'guardrails']) {
+      const result = await connection.client.callTool({ name: 'open_workshop_guide', arguments: { tab } });
+      assert.equal(result.isError, undefined);
+      assert.equal((result.structuredContent as { view?: string } | undefined)?.view, tab);
+    }
+    const denied = await connection.client.callTool({ name: 'create_room', arguments: {} });
+    assert.equal(denied.isError, true);
+  } finally { await connection.close(); await rm(dir, { recursive: true, force: true }); }
+});
+test('guide MCP exposes static read-only rules, steps and MCP App UI resource', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'name-race-guide-'));
+  const connection = await connectRace(dir, true);
+  try {
+    assert.ok(connection.client.getServerCapabilities()?.resources);
+    const toolNames = connection.tools.map(t => t.name).sort();
+    assert.deepEqual(toolNames, ['get_build_steps', 'get_game_rules', 'open_workshop_guide']);
+    for (const tool of connection.tools) {
+      assert.equal((tool._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri, 'ui://name-race-guide/app.html');
+    }
+    const paneTool = connection.tools.find(t => t.name === 'open_workshop_guide');
+    const agyUi = paneTool?._meta?.['com.google.antigravity/ui'] as { entrypoints?: Array<{ type: string }> } | undefined;
+    assert.deepEqual(agyUi?.entrypoints?.map(e => e.type), ['aux_pane', 'global']);
+
+    const { resources } = await connection.client.listResources();
+    const uiResource = resources.find(r => r.uri === 'ui://name-race-guide/app.html');
+    assert.equal(uiResource?.mimeType, 'text/html;profile=mcp-app');
+
+    const { contents } = await connection.client.readResource({ uri: 'ui://name-race-guide/app.html' });
+    const first = contents[0];
+    assert.ok(first && 'text' in first);
+    assert.equal(first.mimeType, 'text/html;profile=mcp-app');
+    assert.ok(first.text.length > 0 && Buffer.byteLength(first.text, 'utf8') < 10 * 1024 * 1024);
+    assert.ok(first.text.includes('Name Race Guide') && first.text.includes('<script>'));
+
+    const rulesRes = await connection.client.callTool({ name: 'get_game_rules', arguments: {} });
+    assert.equal((rulesRes.structuredContent as { view?: string } | undefined)?.view, 'rules');
+    const stepsRes = await connection.client.callTool({ name: 'get_build_steps', arguments: {} });
+    assert.equal((stepsRes.structuredContent as { view?: string } | undefined)?.view, 'steps');
+    const guideRes = await connection.client.callTool({ name: 'open_workshop_guide', arguments: {} });
+    const guideData = guideRes.structuredContent as { view?: string; steps?: string[]; guardrails?: unknown[] } | undefined;
+    assert.equal(guideData?.view, 'steps');
+    assert.equal(guideData?.steps?.length, 8);
+    assert.equal(guideData?.guardrails?.length, 4);
+  } finally { await connection.close(); await rm(dir, { recursive: true, force: true }); }
 });

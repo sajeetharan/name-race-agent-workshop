@@ -1,21 +1,20 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teaching AI Coding Agents to Build It Right the First Time | Quiz</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Less Babysitting, Better Code: Antigravity, MCP &amp; Agent Skills | Quiz</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
 <body>
 <main>
-  <header><span class="eyebrow">CONFERENCE TALK / LIVE QUIZ</span><span id="mode" class="pill">Connecting...</span>
-    <h1 class="talk-title">Teaching AI Coding Agents<br>to Build It Right<br><em>the First Time.</em></h1><p>Three questions from the talk. Colored cars. A podium earned by you.</p>
-    <nav aria-label="Talk concepts"><span>Clear briefs</span><span>Skills</span><span>MCP</span><span>Verification</span></nav>
+  <header><span class="eyebrow">BUILD WITH AI / LIVE WORKSHOP</span><span id="mode" class="pill">Connecting...</span>
+    <h1>Less Babysitting, Better Code:<br><em>Antigravity, MCP &amp; Agent Skills</em></h1><p>Five questions from the talk. Colored cars. A podium earned by you.</p>
+    <nav aria-label="Workshop concepts"><span>Clear goals</span><span>Antigravity</span><span>Agent Skills</span><span>MCP</span><span>Human control</span></nav>
   </header>
   <p id="error" role="alert" hidden></p>
   <section id="login" class="card" hidden><h2>Host login</h2><p>The host password stays private. Participants do not need it.</p>
     <form id="login-form"><label for="password">Host password</label><input id="password" type="password" autocomplete="current-password" required><button>Unlock host controls</button></form>
   </section>
-  <section id="create" class="card" hidden><h2>Ready for the room?</h2><p>Create a room to host it in this browser. Up to 120 nicknames. Three talk questions. Correct answers move your car; faster correct answers break score ties.</p><button id="create-room">Create race room</button></section>
+  <section id="create" class="card" hidden><h2>Ready for the room?</h2><p>Up to 120 nicknames. Five workshop questions. Correct answers move your car; faster correct answers break score ties.</p><button id="create-room">Create race room</button></section>
   <div id="game" hidden>
-    <p id="host-notice" role="status" hidden>This browser does not own this room. Create a fresh room above to host without a password. Keep using the same browser; clearing its cookies removes host access.</p>
     <section id="invite-card" class="card invite" hidden><div><span class="eyebrow">01 / INVITE THE AUDIENCE</span><h2>Scan. Join. Cheer.</h2>
-      <p>No account, email or real name needed.</p><p class="small">Share this QR code. Keep this host tab in the browser that created the room.</p></div>
+      <p>No account, email or real name needed.</p><p class="small">Share only this QR code. Never share your host password.</p></div>
       <img id="qr" alt="QR code: scan to join this race" width="240" height="240">
     </section>
     <section id="join-card" class="card" hidden><span class="eyebrow">01 / TAKE YOUR PLACE</span><h2>What's your nickname?</h2>
@@ -24,7 +23,6 @@
         <label class="consent"><input id="consent" type="checkbox" required><span>I agree to show this nickname to the room. Please do not use private information. Rooms expire after two hours.</span></label>
         <button>Join the race</button></form>
     </section>
-    <div class="quiz-layout">
     <section id="question-card" class="card question-card" hidden>
       <div class="arena-heading"><span id="question-number" class="eyebrow"></span><span id="question-count" class="pill"></span></div>
       <h2 id="question-title" tabindex="-1"></h2>
@@ -32,22 +30,13 @@
       <div id="answer-options" class="answer-options" role="group" aria-labelledby="question-title" aria-describedby="answer-help"></div>
       <p id="answer-feedback" class="answer-feedback" role="status"></p>
       <p id="explanation" hidden></p>
-      <p id="previous-result" class="previous-result" hidden></p>
-      <div id="question-controls" class="controls" hidden><button id="close-question">Close &amp; open next question</button><button id="next-question" class="secondary" hidden>Open next question</button></div>
+      <div id="question-controls" class="controls" hidden><button id="close-question">Close answers &amp; reveal</button><button id="next-question" class="secondary">Open next question</button></div>
     </section>
-    <section id="leaderboard-section" class="card leaderboard-card" hidden aria-labelledby="leaderboard-title">
-      <span class="eyebrow">LIVE STANDINGS</span><h2 id="leaderboard-title">Leaderboard</h2>
-      <p class="small">Scores update after the host closes each question. Ties use total correct-answer time.</p>
-      <div class="leaderboard-scroll" tabindex="0" role="region" aria-label="All racers ranked by score and time">
-        <table class="leaderboard"><thead><tr><th scope="col">Rank</th><th scope="col">Nickname</th><th scope="col">Points</th><th scope="col">Time</th></tr></thead><tbody id="leaderboard"></tbody></table>
-      </div>
-    </section>
-    </div>
     <section class="card arena"><div class="arena-heading"><div><span class="eyebrow">02 / THE LIVE TRACK</span><h2 id="room-title" tabindex="-1">Name Race</h2></div><span id="count" class="pill"></span></div>
       <p id="status" role="status" aria-live="polite"></p><div id="winner" class="winner" hidden></div>
       <section id="podium-section" hidden aria-labelledby="podium-title"><h3 id="podium-title">The top racers</h3><p id="podium-announcement" role="status"></p><div id="podium" class="podium"></div></section>
       <div id="your-racer" hidden><h3>Your racer</h3><div id="your-track"></div></div>
-      <h3 id="track-label">Latest arrivals</h3><p class="small">The big screen shows up to 12 cars. All 120 entries count. Answer every question correctly to reach the finish line.</p>
+      <h3 id="track-label">Latest arrivals</h3><p class="small">The big screen shows up to 12 cars. All 120 entries count. Each correct answer moves your car 20% of the track.</p>
       <div id="tracks" class="tracks"></div>
       <div id="host-controls" class="controls" hidden><button id="start">Review &amp; start race</button><button id="reset" class="secondary">Open next round</button><button id="delete" class="secondary">Delete room</button></div>
       <details id="roster"><summary>All nicknames / host moderation</summary><ul id="names"></ul></details>

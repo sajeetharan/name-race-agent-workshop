@@ -3,6 +3,35 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { choiceSchema, codeSchema, FileRepository, hostActionSchema, keySchema, nicknameSchema, questionIndexSchema, RaceError, RaceStore, versionSchema } from './race.ts';
+import { guideAppHtml } from './guide-app-html.ts';
+
+const GUIDE_APP_URI = 'ui://name-race-guide/app.html';
+const GUIDE_MIME_TYPE = 'text/html;profile=mcp-app';
+const GUIDE_INLINE_META = { ui: { resourceUri: GUIDE_APP_URI }, 'ui/resourceUri': GUIDE_APP_URI };
+const GUIDE_PANE_META = {
+  ui: { resourceUri: GUIDE_APP_URI },
+  'ui/resourceUri': GUIDE_APP_URI,
+  'com.google.antigravity/ui': {
+    entrypoints: [
+      { type: 'aux_pane', title: 'Name Race Guide' },
+      { type: 'global', title: 'Name Race Guide' },
+    ],
+  },
+};
+const GUIDE_RULES = {
+  rules: '120 nicknames per room. Five workshop questions. Host reviews START, CLOSE and NEXT. Each correct answer earns 100 points and moves a car. Total correct-answer receipt time breaks score ties. Final top three appear on the podium. Host alone reopens or deletes a room.',
+  privacy: 'No email or real name needed. Only anonymous racer labels reach an optional AI commentator.',
+};
+const GUIDE_STEPS = {
+  steps: ['Brief and reviewed plan', 'Test room rules', 'Build phone and host screens', 'Use the Skill',
+    'Discover real MCP tools', 'Add bounded read-only commentary', 'Verify two browsers', 'Deploy with private host password'],
+};
+const GUIDE_GUARDRAILS = [
+  { title: 'Guide MCP (--guide)', detail: 'Static and read-only. Never reads or mutates live race rooms.' },
+  { title: 'Runtime MCP (src/mcp.ts)', detail: 'Broker-owned stdio state. Host actions require authority + controlVersion.' },
+  { title: 'Server Timestamps & Grades', detail: 'Receipt time is recorded at the HTTP adapter. Grades stay private until CLOSE.' },
+  { title: 'Bounded AI Commentator', detail: 'Receives anonymous labels only (no nicknames, viewer keys, or credentials).' },
+];
 
 export function createRaceMcp(store: RaceStore, authority: string, guide = false) {
   const server = new McpServer({ name: guide ? 'name-race-guide' : 'name-race', version: '1.0.0' });
@@ -20,14 +49,54 @@ export function createRaceMcp(store: RaceStore, authority: string, guide = false
     }
   }
   if (guide) {
-    server.registerTool('get_game_rules', { inputSchema: {}, annotations: { readOnlyHint: true } }, () => output({
-      rules: '120 nicknames per room. Three talk questions for new rounds; existing five-question rounds finish as before. Host reviews START and clicks CLOSE_NEXT to close answers and open the next question atomically, or finish the final question. Separate CLOSE and NEXT remain available. Each correct answer earns 100 points and moves a car by one share of the question total. Total correct-answer receipt time breaks score ties. Final top three appear on the podium. Host alone reopens or deletes a room.',
-      privacy: 'No email or real name needed. Only anonymous racer labels reach an optional AI commentator.',
-    }));
-    server.registerTool('get_build_steps', { inputSchema: {}, annotations: { readOnlyHint: true } }, () => output({
-      steps: ['Brief and reviewed plan', 'Test room rules', 'Build phone and host screens', 'Use the Skill',
-        'Discover real MCP tools', 'Add bounded read-only commentary', 'Verify two browsers', 'Deploy with private host password'],
-    }));
+    server.registerResource(
+      'Name Race Guide UI',
+      GUIDE_APP_URI,
+      {
+        description: 'Interactive Name Race workshop rules and build steps UI.',
+        mimeType: GUIDE_MIME_TYPE,
+        _meta: { ui: { prefersBorder: false } },
+      },
+      () => ({
+        contents: [{ uri: GUIDE_APP_URI, mimeType: GUIDE_MIME_TYPE, text: guideAppHtml }],
+      }),
+    );
+    server.registerTool(
+      'get_game_rules',
+      {
+        title: 'Get Name Race Rules',
+        description: 'Read static Name Race rules and privacy guarantees.',
+        inputSchema: {},
+        annotations: { readOnlyHint: true },
+        _meta: GUIDE_INLINE_META,
+      },
+      () => ({ ...output(GUIDE_RULES), structuredContent: { view: 'rules', ...GUIDE_RULES } }),
+    );
+    server.registerTool(
+      'get_build_steps',
+      {
+        title: 'Get Name Race Build Steps',
+        description: 'Read static Name Race workshop build steps.',
+        inputSchema: {},
+        annotations: { readOnlyHint: true },
+        _meta: GUIDE_INLINE_META,
+      },
+      () => ({ ...output(GUIDE_STEPS), structuredContent: { view: 'steps', ...GUIDE_STEPS } }),
+    );
+    server.registerTool(
+      'open_workshop_guide',
+      {
+        title: 'Name Race Guide',
+        description: 'Open the interactive Name Race workshop guide, rules, and build checklist.',
+        inputSchema: { tab: z.enum(['steps', 'rules', 'guardrails']).optional() },
+        annotations: { readOnlyHint: true },
+        _meta: GUIDE_PANE_META,
+      },
+      args => {
+        const payload = { view: args.tab ?? 'steps', ...GUIDE_RULES, ...GUIDE_STEPS, guardrails: GUIDE_GUARDRAILS };
+        return { ...output(payload), structuredContent: payload };
+      },
+    );
     return server;
   }
   server.registerTool('read_room', { inputSchema: { code: codeSchema, viewerKey: keySchema.optional() },

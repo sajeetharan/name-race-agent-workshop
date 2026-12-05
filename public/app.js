@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const guest = /^\/r\/([A-F0-9]{8})$/.exec(location.pathname);
 let code = guest?.[1] ?? new URLSearchParams(location.search).get('room') ?? localStorage.getItem('nr_host_room'), state, meta, etag, busy = false, pending, returnFocus;
-let serverTime = 0, receivedAt = 0, ownedRoom;
+let serverTime = 0, receivedAt = 0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let shownQuestion, shownPodium;
 const show = (id, visible) => { $(id).hidden = !visible; };
@@ -16,7 +16,6 @@ async function api(path, data) {
     throw new Error(value.error ?? `Request failed (${response.status}).`);
   }
   if (value.trace) $('trace').textContent = JSON.stringify(value.trace, null, 2);
-  if (value.result?.room && value.isHost !== undefined) ownedRoom = value.isHost ? value.result.room.code : undefined;
   if (value.result?.room) accept(value.result);
   return value;
 }
@@ -64,7 +63,7 @@ function updateTracks(id, players) {
     const card = existing.get(player.id) ?? track(player);
     existing.delete(player.id);
     card.querySelector('.racer-label').textContent = state.room.mode === 'quiz'
-      ? `${player.label} / ${player.correctAnswers}/${state.room.questionTotal} correct / ${player.score} points${state.room.phase === 'waiting' ? '' : ` / rank ${player.rank} / ${seconds(player.answerTimeMs)}`}`
+      ? `${player.label} / ${player.correctAnswers}/5 correct / ${player.score} points${state.room.phase === 'waiting' ? '' : ` / rank ${player.rank} / ${seconds(player.answerTimeMs)}`}`
       : player.label;
     container.append(card);
   }
@@ -77,7 +76,7 @@ function draw() {
   document.querySelectorAll('.racer').forEach(card => {
     const player = room.players.find(p => p.id === card.dataset.player);
     if (!player) return;
-    let value = room.mode === 'quiz' ? player.correctAnswers / room.questionTotal * 100
+    let value = room.mode === 'quiz' ? player.correctAnswers * 20
       : player.durationMs ? Math.max(0, Math.min(100, elapsed / player.durationMs * 100)) : 0;
     if (room.mode === 'legacy' && reduced.matches) value = room.phase === 'finished' ? 100 : 0;
     if (room.phase === 'waiting') value = 0;
@@ -115,7 +114,7 @@ function renderQuestion(host, room) {
   }
   const feedback = question.closed ? state.answer
     ? state.answer.correct ? 'Correct! Your car moves forward. +100 points.' : 'Not this time. No points for this answer.'
-    : host ? question.number === question.total ? 'Quiz finished. Show the final leaderboard and podium.' : 'Answers are closed. Explain the result, then open the next question.' : 'No answer was saved. No points for this question.'
+    : host ? 'Answers are closed. Explain the result, then open the next question.' : 'No answer was saved. No points for this question.'
     : state.answer ? `Answer ${'ABCD'[state.answer.choice]} saved. Wait for the host to reveal the result.`
       : host ? 'Participants answer on their phones. Close answers when you are ready.'
         : state.you ? 'Your choice is final after you tap. Pick one answer.'
@@ -123,27 +122,10 @@ function renderQuestion(host, room) {
   say('answer-feedback', feedback);
   show('explanation', question.closed);
   $('explanation').textContent = question.closed ? `Answer ${'ABCD'[question.correctChoice]}: ${question.options[question.correctChoice]}. ${question.explanation}` : '';
-  const previous = room.previousQuestion;
-  show('previous-result', Boolean(previous && !question.closed));
-  say('previous-result', previous ? `Question ${previous.number} result: ${'ABCD'[previous.correctChoice]}. ${previous.options[previous.correctChoice]}. ${previous.explanation}` : '');
   show('question-controls', host && room.phase === 'running');
-  $('question-controls').setAttribute('aria-busy', String(busy));
   $('close-question').disabled = busy || question.closed;
-  $('close-question').textContent = question.number === question.total ? 'Close question & show podium' : 'Close & open next question';
-  show('next-question', question.closed && question.number < question.total);
-  $('next-question').disabled = busy || !question.closed || question.number === question.total;
-  $('next-question').textContent = `Open question ${Math.min(question.total, question.number + 1)}`;
-}
-function renderLeaderboard(room, players) {
-  show('leaderboard-section', room.mode === 'quiz' && room.phase !== 'waiting');
-  $('leaderboard').replaceChildren(...players.map(player => {
-    const row = document.createElement('tr');
-    if (player.id === state.you) row.className = 'your-standing';
-    for (const value of [`#${player.rank}`, player.name, String(player.score), seconds(player.answerTimeMs)]) {
-      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
-    }
-    return row;
-  }));
+  $('next-question').disabled = busy || !question.closed || question.number === 5;
+  $('next-question').textContent = `Open question ${Math.min(5, question.number + 1)}`;
 }
 function renderPodium(room, players) {
   const visible = room.mode === 'quiz' && room.phase === 'finished';
@@ -157,7 +139,7 @@ function renderPodium(room, players) {
     const place = document.createElement('article'); place.className = 'podium-place'; place.dataset.slot = index; place.dataset.rank = player.rank;
     const rank = document.createElement('strong'); rank.className = 'podium-rank'; rank.textContent = `#${player.rank}`;
     const name = document.createElement('h3'); name.textContent = player.name;
-    const score = document.createElement('p'); score.textContent = `${player.score} points / ${player.correctAnswers}/${room.questionTotal} correct`;
+    const score = document.createElement('p'); score.textContent = `${player.score} points / ${player.correctAnswers}/5 correct`;
     const time = document.createElement('p'); time.className = 'small'; time.textContent = `${seconds(player.answerTimeMs)} total correct-answer time`;
     place.append(rank, car(player.colorHue), name, score, time); return place;
   }));
@@ -168,21 +150,20 @@ function render() {
   if (!meta) return;
   $('mode').textContent = `REAL MCP / AI ${meta.ai ? 'ON' : 'OFF'}`;
   show('login', !guest && !meta.authenticated);
-  show('create', !guest && meta.authenticated && (!state || (meta.hostMode === 'browser' && ownedRoom !== state.room.code)));
+  show('create', !guest && meta.authenticated && !state);
   show('game', Boolean(state));
   if (!state) { shownQuestion = undefined; shownPodium = undefined; return; }
-  const room = state.room, host = !guest && meta.authenticated && (meta.hostMode !== 'browser' || ownedRoom === room.code);
-  show('host-notice', !guest && meta.hostMode === 'browser' && !host);
+  const room = state.room, host = !guest && meta.authenticated;
   $('room-title').textContent = `Room ${room.code} / Round ${room.round || 1}`;
   $('count').textContent = `${room.players.length} / ${room.capacity} racers`;
   const quiz = room.mode === 'quiz';
-  say('status', room.phase === 'waiting' ? `The room is open. Pick a nickname. The host will start ${room.questionTotal} questions.`
+  say('status', room.phase === 'waiting' ? 'The room is open. Pick a nickname. The host will start five questions.'
     : quiz ? room.phase === 'finished' ? 'The quiz is finished! Meet the top racers on the podium.'
       : `Question ${room.question?.number} is ${room.question?.closed ? 'closed. The host will open the next question.' : 'open. Answer on your phone.'}`
       : room.phase === 'running' ? 'This previous random race is running. Reset after it finishes to use the quiz.' : 'The previous race finished. Reset to use the quiz.');
   $('rules').textContent = quiz || room.phase === 'waiting'
     ? 'Ranking uses correct answers first, then total time for correct answers. Time is recorded by the server and includes network and polling delay. Exact score/time ties share a rank.'
-    : 'This previous room uses a random finish order. Reset keeps the nicknames and upgrades it to the three-question quiz.';
+    : 'This previous room uses a random finish order. Reset keeps the nicknames and upgrades it to the five-question quiz.';
   show('invite-card', host && room.phase === 'waiting');
   const qrPath = `/api/qr/${room.code}`; if (host && $('qr').getAttribute('src') !== qrPath) $('qr').src = qrPath;
   show('join-card', Boolean(guest && !state.you && room.phase === 'waiting'));
@@ -201,7 +182,7 @@ function render() {
     : [...room.players].sort((a, b) => quiz ? a.rank - b.rank : a.durationMs - b.durationMs);
   $('track-label').textContent = room.phase === 'waiting' ? 'Latest arrivals' : 'Leading cars';
   updateTracks('tracks', players.slice(0, 12));
-  renderQuestion(host, room); renderLeaderboard(room, players); renderPodium(room, players);
+  renderQuestion(host, room); renderPodium(room, players);
   $('names').replaceChildren(...room.players.map(player => {
     const item = document.createElement('li'), name = document.createElement('span');
     name.textContent = `${player.label}: ${player.name}${quiz && room.phase !== 'waiting' ? ` / ${player.score} points / rank ${player.rank}` : ''}`; item.append(name);
@@ -226,14 +207,13 @@ async function refresh(force = false) {
     throw new Error(value.error ?? 'Room read failed.');
   }
   if (state?.room.code === value.result.room.code && value.result.room.version < state.room.version) return;
-  ownedRoom = value.isHost ? value.result.room.code : undefined;
   accept(value.result); etag = response.headers.get('etag'); render();
 }
 function review(word, playerId) {
   pending = { word, playerId, version: state.room.controlVersion };
   returnFocus = document.activeElement;
   $('required-word').textContent = word; $('confirmation').value = '';
-  $('review-title').textContent = word === 'START' ? 'Start the three-question quiz?' : word === 'CLOSE' ? 'Close answers and reveal the result?'
+  $('review-title').textContent = word === 'START' ? 'Start the five-question quiz?' : word === 'CLOSE' ? 'Close answers and reveal the result?'
     : word === 'NEXT' ? 'Open the next question?' : word === 'DELETE' ? 'Delete this room and its nicknames?' : word === 'REMOVE' ? 'Remove this entry?' : 'Open the next round?';
   $('review-copy').textContent = word === 'START' ? `${state.room.players.length} ${state.room.players.length === 1 ? 'racer' : 'racers'}. Correct answers earn points. Faster correct answers break score ties. Joining closes.`
     : word === 'CLOSE' ? `${state.room.question.answerCount} / ${state.room.players.length} answered question ${state.room.question.number}. Unanswered entries get zero points. Late answers will be rejected.`
@@ -273,15 +253,7 @@ $('join-form').onsubmit = event => { event.preventDefault(); void action(async (
   await api('/api/join', { code, name: $('nickname').value, consent: $('consent').checked }); await refresh(true); $('room-title').focus();
 }); };
 $('start').onclick = () => review('START'); $('reset').onclick = () => review('RESET'); $('delete').onclick = () => review('DELETE');
-function controlQuestion(confirmation) {
-  const expectedVersion = state.room.controlVersion;
-  void action(async () => {
-    await api('/api/control', { code, expectedVersion, confirmation });
-    etag = undefined; await refresh(true);
-  });
-}
-$('close-question').onclick = () => controlQuestion('CLOSE_NEXT');
-$('next-question').onclick = () => controlQuestion('NEXT');
+$('close-question').onclick = () => review('CLOSE'); $('next-question').onclick = () => review('NEXT');
 $('comment').onclick = () => { void action(async () => { $('commentary').textContent = 'Reading the actual race...'; try {
   const value = await api('/api/commentary', { code }); $('commentary').textContent = value.reply;
 } catch (failure) { $('commentary').textContent = 'Commentary failed. Try again after the result is stable.'; throw failure; } }); };

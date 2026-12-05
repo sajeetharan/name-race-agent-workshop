@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Name Race Workshop Guide</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-1: var(--color-background-primary, #ffffff);
+      --bg-2: var(--color-background-secondary, #f5f7fb);
+      --bg-3: var(--color-background-tertiary, #eaedf4);
+      --fg-1: var(--color-text-primary, #171a21);
+      --fg-2: var(--color-text-secondary, #4f5869);
+      --border: var(--color-border-primary, #d7dde8);
+      --accent-bg: var(--color-background-info, #e7f0ff);
+      --accent-fg: var(--color-text-info, #1357c9);
+      --ok-bg: var(--color-background-success, #e6f6ec);
+      --ok-fg: var(--color-text-success, #167942);
+      --ring: var(--color-ring-primary, #2b6be6);
+    }
+
+    [data-theme="dark"] {
+      --bg-1: var(--color-background-primary, #15181e);
+      --bg-2: var(--color-background-secondary, #1d222b);
+      --bg-3: var(--color-background-tertiary, #272d38);
+      --fg-1: var(--color-text-primary, #eef2f8);
+      --fg-2: var(--color-text-secondary, #a7b1c2);
+      --border: var(--color-border-primary, #303746);
+      --accent-bg: var(--color-background-info, #1d2c44);
+      --accent-fg: var(--color-text-info, #80b3ff);
+      --ok-bg: var(--color-background-success, #193627);
+      --ok-fg: var(--color-text-success, #6fd99b);
+      --ring: var(--color-ring-primary, #6ea3ff);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg-1);
+      color: var(--fg-1);
+      font-family: var(--font-sans, system-ui, -apple-system, Segoe UI, sans-serif);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .shell {
+      max-width: 760px;
+      margin: 0 auto;
+      display: grid;
+      gap: 12px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-2);
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-fg);
+    }
+
+    h1 {
+      margin: 2px 0 0;
+      font-size: 18px;
+      line-height: 1.25;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-bg);
+      color: var(--accent-fg);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      color: var(--fg-1);
+      padding: 7px 12px;
+      font-weight: 600;
+      min-height: 44px;
+    }
+
+    button:hover { background: var(--bg-3); }
+    button:disabled { cursor: wait; opacity: 0.6; }
+    button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+    button[aria-selected="true"] {
+      background: var(--accent-bg);
+      color: var(--accent-fg);
+      border-color: var(--accent-fg);
+    }
+
+    button.primary {
+      background: var(--accent-fg);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    button.primary:hover { opacity: 0.92; }
+
+    .card {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-2);
+      display: grid;
+      gap: 10px;
+    }
+
+    .progress-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--fg-2);
+    }
+
+    .bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-3);
+      overflow: hidden;
+    }
+
+    .bar > span {
+      display: block;
+      height: 100%;
+      background: var(--ok-fg);
+      transition: width 160ms ease;
+    }
+
+    .step-list, .info-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-1);
+    }
+
+    .step-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      cursor: pointer;
+      min-height: 44px;
+    }
+
+    .step-label input { width: 16px; height: 16px; accent-color: var(--ok-fg); }
+    .step-label input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+    .step-done {
+      text-decoration: line-through;
+      color: var(--fg-2);
+    }
+
+    .pill-ok {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .info-item {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-1);
+    }
+
+    .info-item strong { display: block; margin-bottom: 2px; }
+    .muted { color: var(--fg-2); margin: 0; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status {
+      font-size: 12px;
+      color: var(--fg-2);
+      min-height: 18px;
+    }
+
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      .bar > span { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div>
+        <div class="eyebrow">Name Race Workshop · Static Guide MCP</div>
+        <h1>Build &amp; Control Guide</h1>
+      </div>
+      <span id="connection-badge" class="badge">Connecting…</span>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Guide sections">
+      <button id="tab-steps" role="tab" aria-controls="panel-steps" aria-selected="true" data-tab="steps">Build Steps</button>
+      <button id="tab-rules" role="tab" aria-controls="panel-rules" aria-selected="false" data-tab="rules">Game Rules</button>
+      <button id="tab-guardrails" role="tab" aria-controls="panel-guardrails" aria-selected="false" data-tab="guardrails">Guardrails</button>
+    </div>
+
+    <section id="panel-steps" class="card" role="tabpanel" aria-labelledby="tab-steps">
+      <div class="progress-row">
+        <span>Workshop Checklist (view state only)</span>
+        <strong id="progress-label">0 / 0 done</strong>
+      </div>
+      <div class="bar" aria-hidden="true"><span id="progress-fill" style="width:0%"></span></div>
+      <ul id="step-list" class="step-list"></ul>
+    </section>
+
+    <section id="panel-rules" class="card" role="tabpanel" aria-labelledby="tab-rules" hidden>
+      <div class="info-list">
+        <div class="info-item">
+          <strong>Race &amp; Scoring Rules</strong>
+          <p id="rules-text" class="muted">Loading rules…</p>
+        </div>
+        <div class="info-item">
+          <strong>Privacy Guarantee</strong>
+          <p id="privacy-text" class="muted">Loading privacy policy…</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-guardrails" class="card" role="tabpanel" aria-labelledby="tab-guardrails" hidden>
+      <ul id="guardrail-list" class="info-list"></ul>
+    </section>
+
+    <div class="actions">
+      <button id="refresh-btn" type="button" hidden>Refresh from MCP</button>
+      <button id="context-btn" type="button" hidden>Attach Checklist Context</button>
+      <button id="ask-btn" type="button" class="primary" hidden>Ask Agent Next Step</button>
+    </div>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </main>
+  <!-- INLINE_SCRIPT -->
+</body>
+</html>

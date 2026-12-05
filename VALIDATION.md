@@ -1,82 +1,31 @@
 # Validation and limits
 
-## Current three-question quiz
+## Talk-aligned Azure release (2026-12-05)
 
-### Three-question recap
+- The hosted browser title and heading are **Less Babysitting, Better Code:
+  Antigravity, MCP & Agent Skills**. The five questions cover reviewed goals and
+  context, Antigravity verification, reusable Skills, bounded MCP, and checks
+  plus human approval.
+- `npm run check` passes all 13 tests, including safe compatibility with
+  unstarted three-question room files and rejection of started incompatible rooms.
+- The existing Azure app was updated without changing its shared hosting plan,
+  private settings, or persistent room directory. An initial startup failure
+  exposed obsolete `questionTotal: 3` metadata; the compatibility fix preserves
+  waiting entries and does not rewrite room files on reads.
+- Live `/healthz`, the updated title, and the original waiting room were verified.
+  A separate synthetic room completed all five questions through real HTTP/MCP
+  calls. Checks covered participant authorization, saved choices, grades hidden
+  until CLOSE, stable controlVersion during answers, all five new prompts,
+  the final 500-point result, and rank 1. Only that synthetic room was deleted.
+- The original room `7ADB7C49` remained waiting with zero entries. Its live
+  browser page connected without errors and had no horizontal overflow at 375 px.
+  No live AI provider call was made.
+- The host invite card now shows only the QR code, not the raw join URL.
+  Local host rendering and live asset equality were checked. The live QR PNG
+  still exactly matches the canonical join URL, and the join endpoint remains
+  available without changing the original room.
 
-- New rounds contain exactly three questions: briefs, reusable Skills and
-  verification. Closing question three ends the round with a 300-point maximum.
-- All **13 tests** pass, including no fourth/fifth question for new rounds,
-  score/time ties, host isolation, and persisted five-question rounds retaining
-  their old definitions until RESET upgrades them without losing nicknames.
-- Browser rehearsal verified QUESTION 1/3 through 3/3, one-click progression,
-  100/200/300-point standings, 33.33/66.67/100% car progress, and the final podium
-  immediately after question three. No further question controls remain.
-  Narrow/wide layouts and reduced-motion progress were checked.
-- The release is deployed to the existing HTTPS app. A live two-player check
-  verified exactly three questions, all options/explanations, private grades,
-  300/0-point final standings, no fourth question, and RESET retaining names.
-  QR-only joining and password-free owner controls remain working.
-  Synthetic live and browser rehearsal rooms were deleted.
-
-### Earlier talk title and password-free browser hosting
-
-- The visible heading and browser title now use the conference talk title.
-  The old Build with AI banner is replaced by Conference Talk / Live Quiz.
-- With `HOST_MODE=browser`, anyone can create a room without login. Only its
-  creator's room-scoped, signed HttpOnly cookie authorizes host actions.
-  Public deployment adds Secure; SameSite=Strict and Origin checks remain.
-  The existing private server secret signs cookies and is never entered in the UI.
-- All **12 tests** pass, including forged/cross-room cookie rejection,
-  participant control/delete denial, owner-aware read caching, ownership after
-  broker reconnect, five-question scoring and legacy password-mode behavior.
-- A local browser rehearsal confirmed no login, creator controls after reload,
-  guest controls hidden, one-click advancement and no horizontal overflow at
-  375, 768 and 1440 px.
-- The full release is deployed and browser hosting enabled on the existing app.
-  Live checks verified exact title/UI assets, Secure creator cookies, QR joining,
-  denial of another browser's controls, all five questions and the final winner.
-  All synthetic rooms were deleted and confirmed absent with HTTP 404.
-- Existing password-mode rooms are not claimed automatically. Create a fresh
-  room and keep the creator's browser/cookies for the session.
-
-### Earlier five-question conference recap (26 November 2026)
-
-- The five questions now follow **Teaching AI Coding Agents to Build It Right
-  the First Time**: briefs, scoped Skills, MCP context, exact session lookups
-  and verification. The talk deck and its separate demo were read for alignment;
-  neither was modified.
-- Strict build, browser JavaScript syntax and all **11 tests** pass.
-- The compiled question module was deployed to the existing HTTPS app.
-  A temporary live two-player room verified every prompt, option, correct choice
-  and explanation against the local release, private grades before close,
-  one-click progression, 500/0-point standings and the final winner.
-- Health, QR joining, QR-only invitation and leaderboard controls remain working.
-  The synthetic room was deleted and its absence confirmed with HTTP 404.
-
-### Earlier one-click host controls and Antigravity final question
-
-- Strict build, browser JavaScript syntax and all **11 tests** pass on the
-  current Node runtime.
-- CLOSE_NEXT closes and opens the next question in one serialized mutation.
-  Tests verify stale/duplicate-click rejection, next-question grade privacy,
-  server-owned opening time, retained scoring, final podium and RESET.
-  Separate CLOSE/NEXT and existing persisted rooms remain supported.
-- An isolated browser rehearsal registered 120 synthetic entries and displayed
-  all 120 leaderboard rows beside the question on desktop and below it on a
-  narrow phone screen, with no horizontal page overflow.
-- Every question advanced with one host button click and no typed confirmation.
-  The leaderboard reflected the submitted answer, the previous result stayed
-  visible, and closing question five displayed the named podium.
-- That release's final question asked about reviewing an Antigravity implementation
-  plan before clicking Proceed.
-- The prebuilt release was deployed to the existing HTTPS app. Live checks
-  verified health, released UI code, private host login, QR joining, all five
-  one-click transitions, private grades, previous results, a 500-point final
-  leaderboard and the winner. Synthetic rooms were deleted; cleanup was
-  confirmed with the API result and HTTP 404.
-
-### Earlier five-question release
+## Earlier five-question quiz validation
 
 - Strict build, browser JavaScript syntax and all ten tests pass on Node 26 and
   the minimum supported Node 24.13.
@@ -120,6 +69,29 @@ Create a fresh room near the session: its two-hour lifetime starts at creation.
 
 One browser entry is not one verified person. This is a public nickname workshop,
 not an authenticated multiplayer platform or a gambling product.
+
+## MCP Apps guide UI
+
+The guide build now type-checks `guide-app/app.ts` before bundling. The generated
+HTML export matches the MCP import. Inline bundling uses a replacement callback
+so JavaScript `$` sequences remain literal; a regression check parses the actual
+embedded script. `npm run check` passes all 13 current tests, including real
+guide tool/resource discovery, requested tabs, and rejection of live room tools.
+
+An isolated browser rehearsal used the installed MCP Apps SDK host bridge and
+real stdio guide calls/results. It verified connection, initial guardrails,
+all three tabs, checklist progress and retained keyboard focus, arrow-key tab
+navigation, refresh, and capability-gated context/chat controls. Context/chat
+delivery was simulated by the rehearsal host; no AI provider was called.
+Rejected chat messages, failed refreshes, and malformed tool JSON produced
+visible errors instead of success messages, and buttons became usable again.
+Dark host context and reduced motion applied correctly; the guide had no
+horizontal overflow at a 375 px browser viewport.
+
+This verifies the resource and SDK bridge, not native rendering in an installed
+Antigravity or other conversational client. Connect that client's guide server
+after `npm run build`, call `open_workshop_guide`, and confirm it renders the
+resource. Hosts without MCP Apps support still receive the static tool text.
 
 ## Earlier random-race checks
 
