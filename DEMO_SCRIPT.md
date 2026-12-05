@@ -1,4 +1,4 @@
-# Name Race: five-question workshop quiz
+# Less Babysitting, Better Code: Antigravity, MCP & Agent Skills
 
 ## Prepare
 
@@ -16,10 +16,11 @@ decide the result, not luck or AI."
 
 Show the names and cars. Review the entries and type START.
 
-**2-4 / Question 1: vibe coding**
+**2-4 / Question 1: less babysitting**
 
-"What is a good first step when building with AI? Pick one answer on your phone.
-Your answer is final after you tap. We start with a clear goal and review a plan."
+"How can we reduce babysitting? Pick one answer on your phone.
+Your answer is final after you tap. Give the agent a clear goal, relevant context,
+acceptance checks and a reviewed plan."
 
 Wait for answers. Type CLOSE to reveal. Show cars moving for correct answers.
 Show the reusable Skill as a recipe: read, plan, change and test.
@@ -28,8 +29,8 @@ Show the reusable Skill as a recipe: read, plan, change and test.
 
 Type NEXT.
 
-"Antigravity helps us build and review code. It does not make every answer true,
-and it does not remove the need for tests. People still check the result."
+"Antigravity helps agents build and review code. Review the actual changes and
+run checks rather than assume every generated change is correct."
 
 Wait for answers and type CLOSE. Show `npm run check` and one reviewed code edit.
 
@@ -37,8 +38,8 @@ Wait for answers and type CLOSE. Show `npm run check` and one reviewed code edit
 
 Type NEXT.
 
-"A Skill is a reusable recipe for a task. It is not a password or permission to
-do anything. We use it to guide a small, safe change."
+"An Agent Skill is a reusable recipe with the right steps and checks for a task.
+It is not a password or permission to do anything."
 
 Wait and type CLOSE. Show the actual Skill file and explain its review boundary.
 
@@ -46,7 +47,8 @@ Wait and type CLOSE. Show the actual Skill file and explain its review boundary.
 
 Type NEXT.
 
-"MCP connects apps and AI to real tools and data. Registration and answers use
+"MCP connects agents to real tools and data with bounded access. Applications
+still enforce permissions and validate results. Registration and answers use
 real MCP calls. Here is the request and actual result. Private keys are omitted."
 
 Show `submit_answer`, `read_room` and `host_control` in the trace. The coding
@@ -56,8 +58,9 @@ guide is a separate, read-only connection. Wait and type CLOSE.
 
 Type NEXT.
 
-"Only the host should approve starting, closing, reopening or deleting the room.
-A participant chooses answers. The optional AI cannot grade or control the quiz."
+"Before an agent deploys a change or deletes data, run the relevant checks and
+get human approval. In this quiz, only the host approves starting, closing,
+reopening or deleting the room. The optional AI cannot grade or control it."
 
 Wait and type CLOSE. Closing question five reveals the named top-three podium.
 

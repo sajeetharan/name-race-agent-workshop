@@ -7,6 +7,8 @@ colored cars; the top three racers appear on a named podium.
 
 **Live host:** https://name-race-e9a2-261121.azurewebsites.net
 
+**Quiz title:** Less Babysitting, Better Code: Antigravity, MCP & Agent Skills.
+
 ## Run locally
 
 Use Node 24.13+ and npm 11+:
@@ -27,7 +29,8 @@ Do not expose that local configuration through a tunnel.
 1. Open the live host URL before sharing your screen.
 2. In Azure Portal, open **your game app > Environment variables > HOST_PASSWORD**.
    Copy the value privately into the host login. Never show it in a recording.
-3. Click **Create race room**. Share the QR code or the visible join link.
+3. Click **Create race room**. Share the QR code; the host invite card does not
+   display the raw join URL.
 4. Participants enter nicknames and consent to display them. No email or real name is needed.
 5. Review the names. Remove unsuitable entries before starting.
 6. Click **Review & start race**, review the count, and type **START**.
@@ -39,7 +42,9 @@ Do not expose that local configuration through a tunnel.
 11. Type **RESET** to keep nicknames but clear answers and scores for another round.
 12. Type **DELETE** after the demo to remove the room and its nicknames.
 
-The five topics are vibe coding, Antigravity, Skills, MCP and human control.
+The five topics are clear goals/context and reviewed plans, Antigravity with
+human verification, reusable Agent Skills, bounded MCP access, and checks plus
+human approval before consequential actions.
 Ranking uses most correct answers first, then the lowest total time for correct
 answers. Times are recorded at the server HTTP adapter, not supplied by phones.
 They include network and polling delay, so this is not a proctored or abuse-proof exam.
@@ -66,7 +71,8 @@ finish as before; RESET then upgrades it without removing nicknames.
 | Human control | Only the logged-in host can start, close/reveal, advance, reset, remove or delete |
 
 See [build steps](./BUILD_GUIDE.md), [demo script](./DEMO_SCRIPT.md),
-[validation and limits](./VALIDATION.md) and [deployment](./DEPLOY.md).
+[product requirements](./PRD.md), [validation and limits](./VALIDATION.md)
+and [deployment](./DEPLOY.md).
 
 ## Optional AI commentator
 

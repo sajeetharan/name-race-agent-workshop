@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Script } from 'node:vm';
 import { connectRace } from './connection.ts';
 import { FileRepository, MemoryRepository, outcomeSchema, RaceStore, summarySchema } from './race.ts';
 import { questions } from './questions.ts';
@@ -154,6 +155,36 @@ test('legacy persisted rooms remain readable and reset into a quiz without losin
     assert.equal(started.room.question?.number, 1); assert.equal(started.room.players[0]?.score, 0);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test('three-question waiting rooms upgrade without losing browser entries or rewriting on read', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'name-race-three-question-'));
+  try {
+    const store = new RaceStore(new FileRepository(dir));
+    const created = await store.create();
+    const joined = await store.join(created.room.code, 'Saved Racer', key(1), true);
+    const path = join(dir, `${created.room.code}.json`);
+    const waiting = JSON.parse(await readFile(path, 'utf8'));
+    const previous = JSON.stringify({ ...waiting, questionTotal: 3 });
+    await writeFile(path, previous);
+    const connection = await connectRace(dir);
+    try {
+      const read = (await connection.call('read_room', { code: created.room.code, viewerKey: key(1) }, outcomeSchema)).result;
+      assert.equal(read.you, joined.you);
+      assert.equal(read.room.players[0]?.name, 'Saved Racer');
+      assert.equal(await readFile(path, 'utf8'), previous);
+      const started = (await connection.call('host_control', {
+        code: created.room.code, expectedVersion: read.room.controlVersion, confirmation: 'START',
+      }, outcomeSchema)).result;
+      assert.equal(started.room.question?.total, 5);
+      assert.equal(started.room.players[0]?.id, joined.you);
+      const migrated = JSON.parse(await readFile(path, 'utf8'));
+      assert.equal(migrated.questionTotal, undefined);
+      const incompatible = JSON.stringify({ ...migrated, questionTotal: 3 });
+      await writeFile(path, incompatible);
+      await assert.rejects(store.read(created.room.code), /damaged/);
+      assert.equal(await readFile(path, 'utf8'), incompatible);
+    } finally { await connection.close(); }
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
 test('corrupt persisted room fails explicitly; expired rooms cannot be read', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'name-race-file-'));
   try {
@@ -165,4 +196,76 @@ test('corrupt persisted room fails explicitly; expired rooms cannot be read', as
     await assert.rejects(store.read(room.code), /damaged/);
     assert.equal(await readFile(join(dir, `${room.code}.json`), 'utf8'), '{not-json');
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test('guide MCP exposes static read-only tools and MCP App UI resource', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'name-race-guide-'));
+  const connection = await connectRace(dir, true);
+  try {
+    const names = connection.tools.map(t => t.name).sort();
+    assert.deepEqual(names, ['get_build_steps', 'get_game_rules', 'open_workshop_guide']);
+    for (const tool of connection.tools) {
+      assert.equal((tool._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri, 'ui://name-race-guide/app.html');
+    }
+    const openGuide = connection.tools.find(t => t.name === 'open_workshop_guide');
+    const entrypoints = (openGuide?._meta as { 'com.google.antigravity/ui'?: { entrypoints?: Array<{ type: string }> } } | undefined)?.['com.google.antigravity/ui']?.entrypoints;
+    assert.deepEqual(entrypoints?.map(e => e.type), ['aux_pane', 'global']);
+    const resources = await connection.client.listResources();
+    const uiResource = resources.resources.find(r => r.uri === 'ui://name-race-guide/app.html');
+    assert.equal(uiResource?.mimeType, 'text/html;profile=mcp-app');
+    const loaded = await connection.client.readResource({ uri: 'ui://name-race-guide/app.html' });
+    const html = loaded.contents[0] && 'text' in loaded.contents[0] ? loaded.contents[0].text : '';
+    assert.match(html, /^<!doctype html>/i);
+    assert.ok(html.includes('<script>') && html.length < 10 * 1024 * 1024);
+    const inlineScript = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
+    assert.ok(inlineScript);
+    assert.doesNotThrow(() => new Script(inlineScript));
+    const rulesCall = await connection.client.callTool({ name: 'get_game_rules', arguments: {} });
+    assert.equal((rulesCall.structuredContent as { view?: string } | undefined)?.view, 'rules');
+    const guideCall = await connection.client.callTool({ name: 'open_workshop_guide', arguments: {} });
+    assert.equal((guideCall.structuredContent as { view?: string; steps?: string[] } | undefined)?.view, 'steps');
+    assert.equal((guideCall.structuredContent as { steps?: string[] } | undefined)?.steps?.length, 8);
+    for (const tab of ['rules', 'guardrails']) {
+      const result = await connection.client.callTool({ name: 'open_workshop_guide', arguments: { tab } });
+      assert.equal(result.isError, undefined);
+      assert.equal((result.structuredContent as { view?: string } | undefined)?.view, tab);
+    }
+    const denied = await connection.client.callTool({ name: 'create_room', arguments: {} });
+    assert.equal(denied.isError, true);
+  } finally { await connection.close(); await rm(dir, { recursive: true, force: true }); }
+});
+test('guide MCP exposes static read-only rules, steps and MCP App UI resource', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'name-race-guide-'));
+  const connection = await connectRace(dir, true);
+  try {
+    assert.ok(connection.client.getServerCapabilities()?.resources);
+    const toolNames = connection.tools.map(t => t.name).sort();
+    assert.deepEqual(toolNames, ['get_build_steps', 'get_game_rules', 'open_workshop_guide']);
+    for (const tool of connection.tools) {
+      assert.equal((tool._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri, 'ui://name-race-guide/app.html');
+    }
+    const paneTool = connection.tools.find(t => t.name === 'open_workshop_guide');
+    const agyUi = paneTool?._meta?.['com.google.antigravity/ui'] as { entrypoints?: Array<{ type: string }> } | undefined;
+    assert.deepEqual(agyUi?.entrypoints?.map(e => e.type), ['aux_pane', 'global']);
+
+    const { resources } = await connection.client.listResources();
+    const uiResource = resources.find(r => r.uri === 'ui://name-race-guide/app.html');
+    assert.equal(uiResource?.mimeType, 'text/html;profile=mcp-app');
+
+    const { contents } = await connection.client.readResource({ uri: 'ui://name-race-guide/app.html' });
+    const first = contents[0];
+    assert.ok(first && 'text' in first);
+    assert.equal(first.mimeType, 'text/html;profile=mcp-app');
+    assert.ok(first.text.length > 0 && Buffer.byteLength(first.text, 'utf8') < 10 * 1024 * 1024);
+    assert.ok(first.text.includes('Name Race Guide') && first.text.includes('<script>'));
+
+    const rulesRes = await connection.client.callTool({ name: 'get_game_rules', arguments: {} });
+    assert.equal((rulesRes.structuredContent as { view?: string } | undefined)?.view, 'rules');
+    const stepsRes = await connection.client.callTool({ name: 'get_build_steps', arguments: {} });
+    assert.equal((stepsRes.structuredContent as { view?: string } | undefined)?.view, 'steps');
+    const guideRes = await connection.client.callTool({ name: 'open_workshop_guide', arguments: {} });
+    const guideData = guideRes.structuredContent as { view?: string; steps?: string[]; guardrails?: unknown[] } | undefined;
+    assert.equal(guideData?.view, 'steps');
+    assert.equal(guideData?.steps?.length, 8);
+    assert.equal(guideData?.guardrails?.length, 4);
+  } finally { await connection.close(); await rm(dir, { recursive: true, force: true }); }
 });

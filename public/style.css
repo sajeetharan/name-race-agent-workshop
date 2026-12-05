@@ -7,7 +7,7 @@ header>.pill{float:right}h1{font-size:clamp(2.8rem,7vw,5.4rem);line-height:1.03;
 h1 em{font-style:normal;color:var(--purple)}h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;margin:14px 0}h3{font-size:1.1rem}
 header>p{font-size:1.15rem;max-width:650px}nav{display:flex;flex-wrap:wrap;gap:8px}nav span,.pill{border:1px solid var(--ink);border-radius:12px;padding:5px 12px;font-size:.8rem;font-weight:800;background:white}
 .pill{background:var(--gold);border-radius:999px;white-space:nowrap}.card{background:white;border:2px solid var(--ink);border-radius:24px;padding:28px;margin:24px 0;box-shadow:6px 7px 0 var(--ink)}
-.invite{display:grid;grid-template-columns:1fr 240px;align-items:center;gap:24px}.invite img{max-width:100%;height:auto}.invite a{overflow-wrap:anywhere;color:var(--purple);font-weight:700}
+.invite{display:grid;grid-template-columns:1fr 240px;align-items:center;gap:24px}.invite img{max-width:100%;height:auto}
 form{max-width:600px}label{display:block;font-weight:750;margin:12px 0 6px}input:not([type=checkbox]){display:block;width:100%;min-height:50px;border:2px solid var(--line);border-radius:12px;padding:12px;font:inherit;color:var(--ink);background:white}
 button{min-height:48px;padding:12px 20px;border:2px solid var(--ink);border-radius:12px;background:var(--purple);color:white;font:750 1rem system-ui;cursor:pointer;transition:background .18s,transform .18s}
 form>button{margin-top:16px}button:hover:not(:disabled){background:#5420a6;transform:translateY(-1px)}button.secondary{background:var(--paper);color:var(--ink)}button.secondary:hover{background:var(--gold)}

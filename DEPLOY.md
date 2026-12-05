@@ -37,6 +37,10 @@ For the quiz, verify START, one phone answer, CLOSE/reveal, NEXT, and the final
 named podium after closing question five. The release reads previous room files;
 waiting rooms upgrade at START, while finished legacy rooms upgrade at RESET.
 Committed nicknames and quiz answers remain outside the deployment directory.
+Unstarted rooms from the previous three-question deployment are also readable:
+their obsolete question-count metadata is removed on the next successful write,
+without changing browser entries. Reads do not rewrite the files. Started
+three-question rooms are rejected rather than silently regraded as five questions.
 
 ## Stop the demo
 

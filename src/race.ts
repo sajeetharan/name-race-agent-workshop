@@ -30,12 +30,17 @@ const savedSchema = z.object({
   phase: z.enum(['waiting', 'running', 'finished']), startedAt: z.number().nullable(),
   expiresAt: z.number(), winnerId: z.uuid().nullable(), nextLabel: z.number().int().positive(),
   mode: z.enum(['legacy', 'quiz']).default('legacy'),
+  questionTotal: z.union([z.literal(3), z.literal(5)]).optional(),
   controlVersion: versionSchema.optional(),
   questionIndex: z.number().int().min(-1).max(4).default(-1),
   questionState: z.enum(['idle', 'open', 'closed']).default('idle'),
   questionOpenedAt: z.number().nullable().default(null),
   players: z.array(savedPlayerSchema.extend({ keyHash: keySchema })).max(120),
-}).strict();
+}).strict().refine(room => room.questionTotal !== 3 || (
+  room.phase === 'waiting' && room.questionIndex === -1 && room.questionState === 'idle' &&
+  room.questionOpenedAt === null && room.players.every(player => player.answers.length === 0)
+), 'Only unstarted three-question rooms can upgrade to the five-question quiz.')
+  .transform(({ questionTotal: _previousTotal, ...room }) => room);
 type SavedRoom = z.infer<typeof savedSchema>;
 const playerSchema = savedPlayerSchema.omit({ answers: true }).extend({
   colorHue: z.number().int().min(0).max(359),
